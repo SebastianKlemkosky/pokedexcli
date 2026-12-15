@@ -15,22 +15,27 @@ type Page struct {
 	} `json:"results"`
 }
 
-func commandMap(cfg *config) error {
+func commandMap(cfg *config, args ...string) error {
 	url := "https://pokeapi.co/api/v2/location-area/"
 
 	if cfg.next != nil {
 		url = *cfg.next
 	}
 
-	res, err := http.Get(url)
-	if err != nil {
-		return err
-	}
-	defer res.Body.Close()
+	data, ok := cfg.cache.Get(url)
+	if !ok {
 
-	data, err := io.ReadAll(res.Body)
-	if err != nil {
-		return err
+		res, err := http.Get(url)
+		if err != nil {
+			return err
+		}
+		defer res.Body.Close()
+
+		data, err = io.ReadAll(res.Body)
+		if err != nil {
+			return err
+		}
+
 	}
 
 	var page Page
@@ -38,6 +43,9 @@ func commandMap(cfg *config) error {
 		return err
 	}
 
+	if !ok {
+		cfg.cache.Add(url, data)
+	}
 	cfg.next = page.Next
 	cfg.previous = page.Previous
 
@@ -49,27 +57,36 @@ func commandMap(cfg *config) error {
 
 }
 
-func commandMapb(cfg *config) error {
+func commandMapb(cfg *config, args ...string) error {
 	if cfg.previous == nil {
 		fmt.Println("you're on the first page")
 		return nil
 	}
 	url := *cfg.previous
 
-	res, err := http.Get(url)
-	if err != nil {
-		return err
-	}
-	defer res.Body.Close()
+	data, ok := cfg.cache.Get(url)
+	if !ok {
 
-	data, err := io.ReadAll(res.Body)
-	if err != nil {
-		return err
+		res, err := http.Get(url)
+		if err != nil {
+			return err
+		}
+		defer res.Body.Close()
+
+		data, err = io.ReadAll(res.Body)
+		if err != nil {
+			return err
+		}
+
 	}
 
 	var page Page
 	if err := json.Unmarshal(data, &page); err != nil {
 		return err
+	}
+
+	if !ok {
+		cfg.cache.Add(url, data)
 	}
 
 	cfg.next = page.Next

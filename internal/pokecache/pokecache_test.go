@@ -2,10 +2,11 @@ package pokecache
 
 import (
 	"testing"
+	"time"
 )
 
 func TestAddAndGet(t *testing.T) {
-	c := NewCache()
+	c := NewCache(5 * time.Second)
 	key := "https://pokeapi.co/api/v2/location-area"
 	data := []byte(`{"name":"canalave-city-area"}`)
 	c.Add(key, data)
@@ -24,8 +25,8 @@ func TestAddAndGet(t *testing.T) {
 
 }
 
-func TestFindMissingBook(t *testing.T) {
-	c := NewCache()
+func TestFindMissingKey(t *testing.T) {
+	c := NewCache(5 * time.Second)
 
 	result, ok := c.Get("https://pokeapi.co/api/v2/pokemon/missingno")
 	if ok {
@@ -37,7 +38,7 @@ func TestFindMissingBook(t *testing.T) {
 }
 
 func TestReplaceValue(t *testing.T) {
-	c := NewCache()
+	c := NewCache(5 * time.Second)
 
 	key := "https://pokeapi.co/api/v2/location-area"
 
@@ -58,7 +59,7 @@ func TestReplaceValue(t *testing.T) {
 }
 
 func TestDifferentKeys(t *testing.T) {
-	c := NewCache()
+	c := NewCache(5 * time.Second)
 
 	key1 := "https://pokeapi.co/api/v2/location-area"
 	key2 := "https://pokeapi.co/api/v2/location-area?offset=20"
@@ -92,4 +93,39 @@ func TestDifferentKeys(t *testing.T) {
 	if string(expected) != string(actual) {
 		t.Errorf("expected %q, got %q", string(expected), string(actual))
 	}
+}
+
+func TestFreshEntryStays(t *testing.T) {
+	c := NewCache(5 * time.Second)
+	key := "https://pokeapi.co/api/v2/location-area"
+	data := []byte(`{"name":"canalave-city-area"}`)
+	c.Add(key, data)
+
+	time.Sleep(50 * time.Millisecond)
+	result, ok := c.Get(key)
+	if !ok {
+		t.Fatalf("expected to find: %q", key)
+	}
+
+	expected := data
+	actual := result
+
+	if string(expected) != string(actual) {
+		t.Errorf("expected %q, got %q", string(expected), string(actual))
+	}
+
+}
+
+func TestOldEntryRemoved(t *testing.T) {
+	c := NewCache(10 * time.Millisecond)
+	key := "https://pokeapi.co/api/v2/location-area"
+	data := []byte(`{"name":"canalave-city-area"}`)
+	c.Add(key, data)
+
+	time.Sleep(10 * 10 * time.Millisecond)
+	_, ok := c.Get(key)
+	if ok {
+		t.Fatalf("expected to find nothing, found: %q", key)
+	}
+
 }
